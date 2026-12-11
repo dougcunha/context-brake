@@ -32,6 +32,25 @@ describe('FR-09 --max-restarts writes the consecutive-restart limit (prd-16, TC-
     expect((await runInProcessCli(['init', '--yes', '--max-restarts', '11'], root)).code).toBe(USAGE_EXIT);
     expect(await storedLimit(root)).toBe(5);
   });
+});
+
+describe('restart command options in init', () => {
+  let root: string;
+  beforeEach(async () => {
+    root = await mkdtemp(join(tmpdir(), 'cb-restart-cmd-'));
+    await mkdir(join(root, '.claude'), { recursive: true });
+    await writeFile(join(root, '.claude/settings.json'), '{\n}\n', 'utf8');
+  });
+  afterEach(async () => { await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); });
+
+  it('writes the restart command options from the flags and refuses them while restart is off', async () => {
+    const flags = ['--restart-command', 'jev-handoff', '--restart-seed', 'none', '--switch-timeout', '120000'];
+    const refused = await runInProcessCli(['init', '--yes', ...flags], root);
+    expect([refused.code, refused.stderr.includes('--restart-command needs restart to be on')]).toEqual([USAGE_EXIT, true]);
+    expect((await runInProcessCli(['init', '--yes', '--auto-restart', '--max-restarts', '10', ...flags], root)).code).toBeLessThanOrEqual(1);
+    const stored = JSON.parse(await readFile(join(root, CONFIG_FILE), 'utf8')) as { autoRestart: Record<string, unknown> };
+    expect(stored.autoRestart).toEqual({ maxConsecutiveRestarts: 10, restartCommand: 'jev-handoff', seed: 'none', switchTimeoutMs: 120_000 });
+  });
 
   it('keeps the restart command options through a plain init and a new limit', async () => {
     expect((await runInProcessCli(['init', '--yes', '--auto-restart'], root)).code).toBeLessThanOrEqual(1);

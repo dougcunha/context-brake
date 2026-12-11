@@ -61,3 +61,30 @@ describe('restart command options in the merge', () => {
     expect(updated.autoRestart).toEqual({ ...restart, maxConsecutiveRestarts: 4 });
   });
 });
+
+describe('mergeAutoRestart with the restart command options', () => {
+  const JEV = { restartCommand: 'jev-handoff', restartSeed: 'none' as const, switchTimeoutMs: 120_000 };
+
+  it('sets the options together with --auto-restart on a project without restart', () => {
+    expect(mergeAutoRestart(undefined, { ...NO_FLAGS, autoRestart: true, ...JEV })).toEqual({ update: { kind: 'set', restartCommand: 'jev-handoff', seed: 'none', switchTimeoutMs: 120_000 } });
+  });
+
+  it('refuses an option while restart is off, naming the flag', () => {
+    expect(mergeAutoRestart(undefined, { ...NO_FLAGS, restartCommand: 'jev-handoff' })).toEqual({ error: '--restart-command needs restart to be on: add --auto-restart.' });
+  });
+
+  it('refuses an option with --no-auto-restart, naming the flag', () => {
+    expect(mergeAutoRestart(ON, { ...NO_FLAGS, noAutoRestart: true, switchTimeoutMs: 5_000 })).toEqual({ error: '--switch-timeout cannot be combined with --no-auto-restart.' });
+  });
+
+  it('keeps the file when every given option already has that value', () => {
+    expect(mergeAutoRestart({ ...ON, restartCommand: 'jev-handoff', seed: 'none' }, { ...NO_FLAGS, restartCommand: 'jev-handoff', restartSeed: 'none' })).toEqual({ update: { kind: 'keep' } });
+  });
+
+  it('keeps the stored limit when only the command changes', () => {
+    const merge = mergeAutoRestart(CURRENT, { ...NO_FLAGS, restartCommand: 'jev-handoff' });
+    expect(merge).toEqual({ update: { kind: 'set', restartCommand: 'jev-handoff' } });
+    if (!('update' in merge)) throw new Error('expected an update');
+    expect(applyAutoRestart({ schemaVersion: 1, autoRestart: CURRENT }, merge.update).autoRestart).toEqual({ maxConsecutiveRestarts: 5, restartCommand: 'jev-handoff' });
+  });
+});

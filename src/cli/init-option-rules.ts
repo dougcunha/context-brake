@@ -1,4 +1,5 @@
-import { MAX_CONSECUTIVE_RESTARTS, MIN_CONSECUTIVE_RESTARTS } from '../core/contracts/auto-restart.js';
+import { MAX_CONSECUTIVE_RESTARTS, MAX_SWITCH_TIMEOUT_MS, MIN_CONSECUTIVE_RESTARTS, MIN_SWITCH_TIMEOUT_MS, RESTART_SEED_MODES, type RestartSeedMode } from '../core/contracts/auto-restart.js';
+import { skillNameProblem } from '../core/contracts/skill-name.js';
 import { CliArgumentError } from './argument-validator.js';
 
 const MAX_RESTARTS_RULE = `--max-restarts must be an integer from ${MIN_CONSECUTIVE_RESTARTS} to ${MAX_CONSECUTIVE_RESTARTS}.`;
@@ -8,6 +9,29 @@ const MAX_TRIGGER_PERCENTAGE = 100;
 const TRIGGER_PERCENTAGE_RULE = `--snapshot-trigger-percentage must be an integer from ${MIN_TRIGGER_PERCENTAGE} to ${MAX_TRIGGER_PERCENTAGE}.`;
 const TRIGGER_CONFLICT = '--snapshot-trigger cannot be combined with --snapshot-trigger-percentage.';
 const INTEGER_PATTERN = /^\d+$/;
+const RESTART_SEED_RULE = `--restart-seed must be one of: ${RESTART_SEED_MODES.join(', ')}.`;
+const SWITCH_TIMEOUT_RULE = `--switch-timeout must be an integer from ${MIN_SWITCH_TIMEOUT_MS} to ${MAX_SWITCH_TIMEOUT_MS} (milliseconds).`;
+
+export function parseRestartCommand(value: string | undefined): string | undefined {
+  if (value === undefined) return undefined;
+  const problem = skillNameProblem(value);
+  if (problem !== null) throw new CliArgumentError(`--restart-command needs a bare command name: ${problem}.`);
+  return value;
+}
+
+export function parseRestartSeed(value: string | undefined): RestartSeedMode | undefined {
+  if (value === undefined) return undefined;
+  const mode = RESTART_SEED_MODES.find((candidate) => candidate === value);
+  if (mode === undefined) throw new CliArgumentError(RESTART_SEED_RULE);
+  return mode;
+}
+
+export function parseSwitchTimeout(value: string | undefined): number | undefined {
+  if (value === undefined) return undefined;
+  const parsed = INTEGER_PATTERN.test(value) ? Number(value) : Number.NaN;
+  if (!(parsed >= MIN_SWITCH_TIMEOUT_MS && parsed <= MAX_SWITCH_TIMEOUT_MS)) throw new CliArgumentError(SWITCH_TIMEOUT_RULE);
+  return parsed;
+}
 
 export function parseMaxRestarts(value: string | undefined): number | undefined {
   if (value === undefined) return undefined;

@@ -4,7 +4,7 @@ import { makeProject, printedFlags, projectTree, removeProjects, replay, runAssi
 
 type Scenario = { readonly name: string; readonly seed: readonly string[]; readonly answers: readonly string[]; readonly flags: readonly string[]; readonly git?: boolean };
 
-const SNAPSHOT_AND_RESTART_ANSWERS = ['', 'sdd-snapshot', '', '', 'y', '3', '', '', 'y'];
+const SNAPSHOT_AND_RESTART_ANSWERS = ['', 'sdd-snapshot', '', '', 'y', '3', '', '', '', 'y'];
 const STORED_RESTART = ['--snapshot-command', 'sdd-snapshot', '--auto-restart', '--max-restarts', '3'];
 
 const FRESH_SCENARIOS: readonly Scenario[] = [
@@ -13,12 +13,13 @@ const FRESH_SCENARIOS: readonly Scenario[] = [
   { name: 'YELLOW trigger, resume command, debug on', seed: [], answers: ['', 'snap', 'YELLOW', 'resume', 'n', '', 'y', 'y'], flags: ['--snapshot-command', 'snap', '--snapshot-trigger', 'YELLOW', '--resume-command', 'resume', '--debug'] },
   { name: 'snapshot trigger percentage', seed: [], answers: ['', 'snap', '70', '', 'n', '', 'n', 'y'], flags: ['--snapshot-command', 'snap', '--snapshot-trigger-percentage', '70'] },
   { name: 'bridge off and debug on', seed: [], answers: ['', '', '', 'n', 'y', 'y'], flags: ['--no-statusline-bridge', '--debug'] },
-  { name: 'Claude Code only with restart on', seed: [], answers: ['1', '', 'y', '', '', '', 'y'], flags: ['--harness', 'claude-code', '--exclude-harness', 'codex-cli', '--auto-restart'] },
+  { name: 'Claude Code only with restart on', seed: [], answers: ['1', '', 'y', '', '', '', '', 'y'], flags: ['--harness', 'claude-code', '--exclude-harness', 'codex-cli', '--auto-restart'] },
+  { name: 'restart through jev-handoff', seed: [], answers: ['1', '', 'y', '', 'jev-handoff', '', '', '', '', 'y'], flags: ['--harness', 'claude-code', '--exclude-harness', 'codex-cli', '--auto-restart', '--restart-command', 'jev-handoff', '--restart-seed', 'none', '--switch-timeout', '120000'] },
 ];
 
 const STORED_SCENARIOS: readonly Scenario[] = [
   { name: 'stored snapshot command cleared and restart turned off', seed: STORED_RESTART, answers: ['', 'none', 'n', '', '', 'y'], flags: ['--no-snapshot-command', '--no-auto-restart'] },
-  { name: 'stored restart limit changed', seed: STORED_RESTART, answers: ['', '', '', '', 'y', '5', '', '', 'y'], flags: ['--max-restarts', '5'] },
+  { name: 'stored restart limit changed', seed: STORED_RESTART, answers: ['', '', '', '', 'y', '5', '', '', '', 'y'], flags: ['--max-restarts', '5'] },
   { name: 'stored status line opt-out reversed', seed: ['--no-statusline-bridge'], answers: ['', '', '', 'y', '', 'y'], flags: ['--statusline-bridge'] },
 ];
 

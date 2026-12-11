@@ -3,6 +3,7 @@ import { configurationSchema, DEFAULT_CONFIG, DEFAULT_SNAPSHOT, type ContextBrak
 import type { FileSnapshot, PlannedChange } from '../contracts/changes.js';
 import { applySnapshot, type SnapshotUpdate } from './snapshot-merge.js';
 import { applyAutoRestart, type AutoRestartUpdate } from './auto-restart-merge.js';
+import { autoRestartSummary } from './auto-restart-summary.js';
 import { applyDebugMode, type DebugModeUpdate } from './debug-mode-merge.js';
 import { applyGitIgnore, type GitIgnoreUpdate } from './gitignore-merge.js';
 import { normalizeTurnLimits } from './config-legacy-checks.js';
@@ -14,7 +15,6 @@ const KEEP = { kind: 'keep' } as const;
 const CONFIG_KEY_ORDER = Object.keys(configurationSchema.shape);
 const DEBUG_SUMMARY = { set: 'set the debug mode (agent prints context usage)', remove: 'remove the debug mode' } as const;
 const GIT_IGNORE_SUMMARY = { set: 'stop listing ContextBrake files in .gitignore', remove: 'list ContextBrake files in .gitignore' } as const;
-const AUTO_RESTART_SUMMARY = { set: 'turn on the automatic restart for interactive Claude Code', remove: 'turn off the automatic restart' } as const;
 const CONFIG_SUMMARY = 'Configure ContextBrake active harnesses and zones';
 const DROPPED_SUMMARY = 'drop unrecognized keys:';
 
@@ -70,10 +70,6 @@ export function planConfigChange(
 
 function inSchemaOrder(config: ContextBrakeConfig): ContextBrakeConfig {
   return Object.fromEntries(CONFIG_KEY_ORDER.filter((key) => key in config).map((key) => [key, config[key as keyof ContextBrakeConfig]])) as ContextBrakeConfig;
-}
-function autoRestartSummary(update: Exclude<AutoRestartUpdate, { kind: 'keep' }>): string {
-  if (update.kind === 'set' && update.maxConsecutiveRestarts !== undefined) return `${AUTO_RESTART_SUMMARY.set}, at most ${update.maxConsecutiveRestarts} consecutive restarts`;
-  return AUTO_RESTART_SUMMARY[update.kind];
 }
 type SummaryUpdates = { snapshot: SnapshotConfig; debug: DebugModeUpdate; gitIgnore: GitIgnoreUpdate; autoRestart: AutoRestartUpdate; dropped: readonly DroppedKey[] };
 

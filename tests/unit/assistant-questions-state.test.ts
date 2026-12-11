@@ -15,7 +15,7 @@ function lastBracket(question: string): string | undefined {
 
 describe('assistant questions: defaults from the current configuration (prd-16 FR-03, US-02, TC-06)', () => {
   it('emits nothing when every answer keeps the current value (FR-03, TC-06)', async () => {
-    const { result } = await runScripted(['', '', '', '', '', '', '', ''], { config: CONFIGURED });
+    const { result } = await runScripted(['', '', '', '', '', '', '', '', ''], { config: CONFIGURED });
     expect(result?.flags).toEqual(['--harness', 'claude-code']);
     expect(result?.facts).toMatchObject({ snapshotCommand: 'snap', triggerZone: 'YELLOW', restartOn: true, restartLimit: 4, debug: true });
   });
@@ -25,7 +25,7 @@ describe('assistant questions: defaults from the current configuration (prd-16 F
     expect(asked.some((question) => question.startsWith('Snapshot trigger'))).toBe(false);
   });
   it('changes the limit while restart stays on and turns debug off (FR-09, TC-06)', async () => {
-    const { result } = await runScripted(['', '', '', '', 'y', '7', '', 'n'], { config: CONFIGURED });
+    const { result } = await runScripted(['', '', '', '', 'y', '7', '', '', 'n'], { config: CONFIGURED });
     expect(result?.flags).toEqual(['--harness', 'claude-code', '--max-restarts', '7', '--no-debug']);
   });
   it('uses the flag defaults on a first run without a configuration (FR-03, DEC-03, TC-06)', async () => {

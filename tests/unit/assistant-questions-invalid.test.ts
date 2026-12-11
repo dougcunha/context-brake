@@ -31,7 +31,7 @@ describe('assistant questions: invalid answers are re-asked with the rule (prd-1
     expect(result?.flags).toContain('r');
   });
   it.each([['0', '1'], ['11', '10'], ['2.5', '5']])('re-asks the restart limit for %j and accepts %j (FR-04, TC-07)', async (bad, accepted) => {
-    const { asked, result } = await runScripted(['', '', 'y', bad, accepted, 'n', 'n'], BOTH);
+    const { asked, result } = await runScripted(['', '', 'y', bad, accepted, '', 'n', 'n'], BOTH);
     expect(asked[4]).toBe(LIMIT_REASK);
     expect(result?.flags).toEqual([...BOTH_FLAGS, '--auto-restart', '--max-restarts', accepted, '--no-statusline-bridge']);
   });

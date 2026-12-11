@@ -4,7 +4,10 @@ import type { HarnessDetection, HarnessId } from '../core/contracts/harness.js';
 import { hasRestartMode } from '../core/services/restart-install-extras.js';
 import type { SnapshotFlags } from '../core/services/snapshot-merge.js';
 import { CliArgumentError, validateHarnessIds, validateInclusionExclusion } from './argument-validator.js';
-import { assertGitIgnoreCompatible, assertInteractiveCompatible, assertMaxRestartsCompatible, assertTriggerCompatible, parseMaxRestarts, parseTriggerPercentage } from './init-option-rules.js';
+import { assertGitIgnoreCompatible, assertInteractiveCompatible, assertMaxRestartsCompatible, assertTriggerCompatible, parseMaxRestarts, parseRestartCommand, parseRestartSeed, parseSwitchTimeout, parseTriggerPercentage } from './init-option-rules.js';
+import type { RestartSeedMode } from '../core/contracts/auto-restart.js';
+
+export type RestartOptionFlags = { readonly restartCommand?: string | undefined; readonly restartSeed?: RestartSeedMode | undefined; readonly switchTimeoutMs?: number | undefined };
 
 export type ParsedInitArgs = {
   command: 'init'; dryRun: boolean; yes: boolean; json: boolean;
@@ -14,6 +17,7 @@ export type ParsedInitArgs = {
   statuslineBridge?: StatuslineBridgeRequest | undefined;
   autoRestart?: boolean | undefined; noAutoRestart?: boolean | undefined;
   maxRestarts?: number | undefined; interactive?: boolean | undefined;
+  restart?: RestartOptionFlags | undefined;
   gitignore?: boolean | undefined; noGitignore?: boolean | undefined;
 };
 
@@ -27,6 +31,7 @@ const INIT_OPTIONS = {
   'statusline-bridge': { type: 'boolean', default: false }, 'no-statusline-bridge': { type: 'boolean', default: false },
   'auto-restart': { type: 'boolean', default: false }, 'no-auto-restart': { type: 'boolean', default: false },
   'max-restarts': { type: 'string' }, interactive: { type: 'boolean', default: false },
+  'restart-command': { type: 'string' }, 'restart-seed': { type: 'string' }, 'switch-timeout': { type: 'string' },
   gitignore: { type: 'boolean', default: false }, 'no-gitignore': { type: 'boolean', default: false },
 } as const;
 type InitValues = ReturnType<typeof parseArgs<{ args: string[]; options: typeof INIT_OPTIONS; strict: true }>>['values'];
@@ -45,7 +50,7 @@ export function parseInit(args: readonly string[]): ParsedInitArgs {
     command: 'init', dryRun: values['dry-run'], yes: values.yes, json: values.json,
     harness, excludeHarness,
     snapshot: snapshotFlags(values), debug: values.debug, noDebug: values['no-debug'], statuslineBridge: statuslineBridgeRequest(values, { harness, excludeHarness }),
-    autoRestart: values['auto-restart'], noAutoRestart: values['no-auto-restart'], maxRestarts, interactive: values.interactive,
+    autoRestart: values['auto-restart'], noAutoRestart: values['no-auto-restart'], maxRestarts, interactive: values.interactive, restart: restartOptionFlags(values),
     gitignore: values.gitignore, noGitignore: values['no-gitignore'],
   };
 }
@@ -53,7 +58,13 @@ export function hasConfigurationFlag(args: ParsedInitArgs): boolean {
   const snapshot = args.snapshot;
   const hasSnapshotFlag = snapshot !== undefined && (snapshot.clearCommand || [snapshot.command, snapshot.triggerZone, snapshot.triggerPercentage, snapshot.resumeCommand].some((value) => value !== undefined));
   const flags = [args.debug, args.noDebug, args.autoRestart, args.noAutoRestart, args.gitignore, args.noGitignore, hasSnapshotFlag];
-  return args.harness.length > 0 || args.excludeHarness.length > 0 || args.statuslineBridge !== undefined || args.maxRestarts !== undefined || flags.some(Boolean);
+  return args.harness.length > 0 || args.excludeHarness.length > 0 || args.statuslineBridge !== undefined || args.maxRestarts !== undefined || hasRestartOptionFlag(args.restart) || flags.some(Boolean);
+}
+function hasRestartOptionFlag(restart: RestartOptionFlags | undefined): boolean {
+  return restart !== undefined && Object.values(restart).some((value) => value !== undefined);
+}
+function restartOptionFlags(values: InitValues): RestartOptionFlags {
+  return { restartCommand: parseRestartCommand(values['restart-command']), restartSeed: parseRestartSeed(values['restart-seed']), switchTimeoutMs: parseSwitchTimeout(values['switch-timeout']) };
 }
 function snapshotFlags(values: InitValues): SnapshotFlags {
   return { command: values['snapshot-command'], triggerZone: values['snapshot-trigger'], triggerPercentage: parseTriggerPercentage(values['snapshot-trigger-percentage']), resumeCommand: values['resume-command'], clearCommand: values['no-snapshot-command'] };

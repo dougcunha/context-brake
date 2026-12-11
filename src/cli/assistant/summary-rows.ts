@@ -1,3 +1,4 @@
+import { DEFAULT_RESTART_COMMAND } from '../../core/contracts/auto-restart.js';
 import type { HarnessId } from '../../core/contracts/harness.js';
 import { describeTrigger } from '../../core/services/trigger-text.js';
 import type { CardRow } from '../output/card.js';
@@ -33,7 +34,13 @@ function switchRow(label: string, isOn: boolean, words: readonly [string, string
 
 function restartRow(facts: AssistantFacts): CardRow {
   if (!facts.restartOn) return switchRow('Restart', false, ['on', 'off']);
-  return { label: 'Restart', value: `on, at most ${facts.restartLimit ?? 'the default number of'} consecutive restarts`, tone: 'good' };
+  return { label: 'Restart', value: `on, at most ${facts.restartLimit ?? 'the default number of'} consecutive restarts${restartCommandText(facts)}`, tone: 'good' };
+}
+
+function restartCommandText(facts: AssistantFacts): string {
+  const restart = facts.restartCommand;
+  if (restart === null || restart.command === DEFAULT_RESTART_COMMAND) return '';
+  return `, Claude Code runs /${restart.command} (seed ${restart.seed}, waits ${restart.switchTimeoutMs} ms)`;
 }
 
 function contextRow(facts: AssistantFacts): CardRow {

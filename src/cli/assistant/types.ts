@@ -5,6 +5,7 @@ import type { SkillCatalogReader } from '../../core/contracts/skill-catalog.js';
 import type { SkillInvocationResolver } from '../../core/contracts/skill-invocation.js';
 import type { ContextSource } from '../../infrastructure/harnesses/claude-code/context-source.js';
 import type { HarnessRestartMode } from '../../core/services/restart-install-extras.js';
+import type { RestartSeedMode } from '../../core/contracts/auto-restart.js';
 
 export type AssistantContext = {
   readonly config: ContextBrakeConfig | null;
@@ -20,6 +21,7 @@ export type AssistantContext = {
 
 export type HarnessInvocationFact = { readonly harness: HarnessId; readonly command: string; readonly resumeCommand: string | null };
 export type HarnessRestartFact = { readonly harness: HarnessId; readonly mode: HarnessRestartMode };
+export type RestartCommandFact = { readonly command: string; readonly seed: RestartSeedMode; readonly switchTimeoutMs: number };
 export type AssistantFacts = {
   readonly selected: readonly HarnessId[];
   readonly excluded: readonly HarnessId[];
@@ -31,6 +33,7 @@ export type AssistantFacts = {
   readonly restartOn: boolean;
   readonly restartLimit: number | null;
   readonly restartModes: readonly HarnessRestartFact[];
+  readonly restartCommand: RestartCommandFact | null;
   readonly statuslineBridge: boolean | null;
   readonly contextSource: ContextSource | null;
   readonly debug: boolean;

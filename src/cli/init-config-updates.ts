@@ -16,7 +16,7 @@ export function planConfigUpdates(config: ContextBrakeConfig | null, args: Parse
   return { snapshot: snapshotUpdate(config, args.snapshot), debug: debugUpdate(config, args), gitIgnore: gitIgnoreUpdate(config, args), autoRestart: autoRestartUpdate(config, args) };
 }
 function autoRestartUpdate(config: ContextBrakeConfig | null, args: ParsedInitArgs): AutoRestartUpdate {
-  const merge = mergeAutoRestart(config?.autoRestart, { autoRestart: args.autoRestart ?? false, noAutoRestart: args.noAutoRestart ?? false, maxRestarts: args.maxRestarts });
+  const merge = mergeAutoRestart(config?.autoRestart, { autoRestart: args.autoRestart ?? false, noAutoRestart: args.noAutoRestart ?? false, maxRestarts: args.maxRestarts, ...args.restart });
   if ('error' in merge) throw new CliArgumentError(merge.error);
   return merge.update;
 }

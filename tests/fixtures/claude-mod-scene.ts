@@ -10,7 +10,7 @@ import { MOD_LOG_DIR } from '../../src/infrastructure/harnesses/claude-code/mod/
 import { register } from '../../src/infrastructure/harnesses/claude-code/mod/register.js';
 import { createHost, createHostState, flush, type HostState } from './claude-mod-host.js';
 
-export type SceneOptions = { readonly autoRestart?: boolean; readonly max?: number; readonly handoff?: boolean };
+export type SceneOptions = { readonly autoRestart?: boolean; readonly max?: number; readonly handoff?: boolean; readonly restart?: Record<string, unknown> };
 export type Scene = { readonly root: string; readonly state: HostState; readonly host: ModHost; fire(event: string, input: unknown): Promise<unknown> };
 
 const TURN_AGE_MS = 60_000;
@@ -18,7 +18,7 @@ const WAIT_FOR_CODES_MILLISECONDS = 2_000;
 const roots: string[] = [];
 
 async function writeConfig(root: string, options: SceneOptions): Promise<void> {
-  const autoRestart = options.autoRestart === false ? {} : { autoRestart: { maxConsecutiveRestarts: options.max ?? 2 } };
+  const autoRestart = options.autoRestart === false ? {} : { autoRestart: { maxConsecutiveRestarts: options.max ?? 2, ...options.restart } };
   const snapshot = options.handoff === true ? DEFAULT_CONFIG.snapshot : { ...DEFAULT_CONFIG.snapshot, command: 'sdd-snapshot' };
   await writeFile(join(root, 'context-brake.config.json'), JSON.stringify({ ...DEFAULT_CONFIG, snapshot, ...autoRestart }), 'utf8');
 }

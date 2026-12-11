@@ -29,6 +29,36 @@ describe('autoRestart configuration block (FR-07, DEC-09, TC-08)', () => {
   });
 });
 
+describe('autoRestart restart command options', () => {
+  it('accepts a restart command, the seed modes, and a switch timeout', () => {
+    const result = parseWith({ restartCommand: 'jev-handoff', seed: 'none', switchTimeoutMs: 120_000 });
+    expect(result.success).toBe(true);
+    expect(result.data?.autoRestart).toEqual({ maxConsecutiveRestarts: 2, restartCommand: 'jev-handoff', seed: 'none', switchTimeoutMs: 120_000 });
+    expect(parseWith({ restartCommand: 'plugin:restart', seed: 'after-switch' }).success).toBe(true);
+  });
+
+  it('leaves the options out when they are not set', () => {
+    expect(parseWith({}).data?.autoRestart).toEqual({ maxConsecutiveRestarts: 2 });
+  });
+
+  it.each(['/jev-handoff', 'Jev', '', 'two words'])('rejects the restart command %j', (value) => {
+    expect(parseWith({ restartCommand: value }).success).toBe(false);
+  });
+
+  it('rejects an unknown seed mode', () => {
+    expect(parseWith({ seed: 'before-switch' }).success).toBe(false);
+  });
+
+  it.each([999, 600_001, 1500.5])('rejects the switch timeout %s', (value) => {
+    expect(parseWith({ switchTimeoutMs: value }).success).toBe(false);
+  });
+
+  it('accepts the switch timeout limits 1000 and 600000', () => {
+    expect(parseWith({ switchTimeoutMs: 1_000 }).success).toBe(true);
+    expect(parseWith({ switchTimeoutMs: 600_000 }).success).toBe(true);
+  });
+});
+
 describe('compatibility (NFR-03, TC-24)', () => {
   it('keeps configurations without the block valid', () => {
     const result = configurationSchema.safeParse(DEFAULT_CONFIG);

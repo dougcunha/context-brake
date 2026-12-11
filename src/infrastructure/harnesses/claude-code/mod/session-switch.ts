@@ -1,5 +1,7 @@
 import type { ModHost } from './host.js';
-import { SEED_SWITCH_LIMIT_MS, SEED_SWITCH_POLL_MS } from './mod-info.js';
+import { SEED_SWITCH_POLL_MS } from './mod-info.js';
+
+export type SessionSwitchWait = { readonly endedId: string | undefined; readonly limitMs: number };
 
 async function hasSwitched($: ModHost, endedId: string | undefined): Promise<boolean> {
   if (endedId === undefined) return false;
@@ -14,17 +16,17 @@ function delay($: ModHost, ms: number): Promise<void> {
   return new Promise((resolve) => { $.clock.after(ms, resolve); });
 }
 
-async function pollForSwitch($: ModHost, endedId: string | undefined): Promise<boolean> {
-  for (let waited = 0; waited < SEED_SWITCH_LIMIT_MS; waited += SEED_SWITCH_POLL_MS) {
+async function pollForSwitch($: ModHost, wait: SessionSwitchWait): Promise<boolean> {
+  for (let waited = 0; waited < wait.limitMs; waited += SEED_SWITCH_POLL_MS) {
     await delay($, SEED_SWITCH_POLL_MS);
-    if (await hasSwitched($, endedId)) return true;
+    if (await hasSwitched($, wait.endedId)) return true;
   }
   return false;
 }
 
-export async function waitForSessionSwitch($: ModHost, endedId: string | undefined): Promise<boolean> {
+export async function waitForSessionSwitch($: ModHost, wait: SessionSwitchWait): Promise<boolean> {
   try {
-    return await pollForSwitch($, endedId);
+    return await pollForSwitch($, wait);
   } catch {
     return false;
   }

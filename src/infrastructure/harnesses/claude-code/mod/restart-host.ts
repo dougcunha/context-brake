@@ -2,7 +2,7 @@ import { HANDOFF_RELATIVE_PATH, type HandoffReader } from '../../../../core/cont
 import type { OpenSessionRequest, RestartHost } from '../../../../core/contracts/restart-host.js';
 import { reportRestart } from '../../../../core/services/restart-flow.js';
 import type { ModHost } from './host.js';
-import type { ModConfig } from './mod-config.js';
+import type { ModConfig, RestartCommandSettings } from './mod-config.js';
 import { modGuardStore } from './mod-guards.js';
 import { recordDecision } from './mod-log.js';
 import { standDownFacts } from './restart-facts.js';
@@ -28,18 +28,24 @@ async function submitSeed($: ModHost, seed: string): Promise<void> {
   }
 }
 
-async function seedAfterSwitch($: ModHost, endedId: string | undefined, request: OpenSessionRequest): Promise<void> {
-  await waitForSessionSwitch($, endedId);
-  await Promise.all([request.onOpened(), submitSeed($, request.seed)]);
+type SwitchContext = { readonly endedId: string | undefined; readonly restart: RestartCommandSettings };
+
+async function seedAfterSwitch($: ModHost, context: SwitchContext, request: OpenSessionRequest): Promise<void> {
+  const hasSwitched = await waitForSessionSwitch($, { endedId: context.endedId, limitMs: context.restart.switchTimeoutMs });
+  if (context.restart.seed === 'after-switch') {
+    await Promise.all([request.onOpened(), submitSeed($, request.seed)]);
+    return;
+  }
+  await (hasSwitched ? request.onOpened() : request.onRejected());
 }
 
-async function clearAndSeed($: ModHost, request: OpenSessionRequest): Promise<void> {
+async function restartAndSeed($: ModHost, restart: RestartCommandSettings, request: OpenSessionRequest): Promise<void> {
   const endedId = await $.session.id().then((id) => id, () => undefined);
-  await $.command.run({ command: 'clear' }).then(() => seedAfterSwitch($, endedId, request), () => request.onRejected());
+  await $.command.run({ command: restart.command }).then(() => seedAfterSwitch($, { endedId, restart }, request), () => request.onRejected());
 }
 
-function openAfterClear($: ModHost, request: OpenSessionRequest): void {
-  clearAndSeed($, request).catch(() => request.onRejected());
+function openWithRestartCommand($: ModHost, restart: RestartCommandSettings, request: OpenSessionRequest): void {
+  restartAndSeed($, restart, request).catch(() => request.onRejected());
 }
 
 export function createModRestartHost($: ModHost, config: ModConfig): RestartHost {
@@ -50,6 +56,6 @@ export function createModRestartHost($: ModHost, config: ModConfig): RestartHost
     standDown: () => standDownFacts($),
     turnStartedAt: () => turnSnapshot().startedAt,
     resumeForSeed: async () => null,
-    openSession: (request) => openAfterClear($, request),
+    openSession: (request) => openWithRestartCommand($, config.restart, request),
   };
 }

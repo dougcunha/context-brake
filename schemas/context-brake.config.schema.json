@@ -168,6 +168,23 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 10
+        },
+        "restartCommand": {
+          "type": "string",
+          "pattern": "^(?:(?=[^:]{1,64}:)[a-z0-9]+(?:-[a-z0-9]+)*:)?(?=[^:]{1,64}$)[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "maxLength": 129
+        },
+        "seed": {
+          "type": "string",
+          "enum": [
+            "after-switch",
+            "none"
+          ]
+        },
+        "switchTimeoutMs": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 600000
         }
       },
       "additionalProperties": false

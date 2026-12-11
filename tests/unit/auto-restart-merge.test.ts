@@ -53,3 +53,11 @@ describe('mergeAutoRestart with a limit (prd-16 FR-09, TC-01)', () => {
     expect(mergeAutoRestart(undefined, { ...NO_FLAGS, maxRestarts: 3 })).toEqual({ error: '--max-restarts needs restart to be on: add --auto-restart.' });
   });
 });
+
+describe('restart command options in the merge', () => {
+  it('keeps the restart command options when the limit changes', () => {
+    const restart = { maxConsecutiveRestarts: 2, restartCommand: 'jev-handoff', seed: 'none' as const, switchTimeoutMs: 120_000 };
+    const updated = applyAutoRestart({ schemaVersion: 1, autoRestart: restart }, { kind: 'set', maxConsecutiveRestarts: 4 });
+    expect(updated.autoRestart).toEqual({ ...restart, maxConsecutiveRestarts: 4 });
+  });
+});

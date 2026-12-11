@@ -26,7 +26,7 @@ function mergeLimit(current: AutoRestartConfig | undefined, limit: number, autoR
 export function applyAutoRestart<T extends AutoRestartHolder>(config: T, update: AutoRestartUpdate): T {
   if (update.kind === 'keep') return config;
   const rest = Object.fromEntries(Object.entries(config).filter(([key]) => key !== AUTO_RESTART_KEY)) as T;
-  return update.kind === 'remove' ? rest : { ...rest, autoRestart: { maxConsecutiveRestarts: update.maxConsecutiveRestarts ?? DEFAULT_MAX_CONSECUTIVE_RESTARTS } };
+  return update.kind === 'remove' ? rest : { ...rest, autoRestart: { ...config.autoRestart, maxConsecutiveRestarts: update.maxConsecutiveRestarts ?? DEFAULT_MAX_CONSECUTIVE_RESTARTS } };
 }
 
 export function isAutoRestartWanted(current: AutoRestartConfig | undefined, update: AutoRestartUpdate): boolean {

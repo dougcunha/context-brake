@@ -32,4 +32,15 @@ describe('FR-09 --max-restarts writes the consecutive-restart limit (prd-16, TC-
     expect((await runInProcessCli(['init', '--yes', '--max-restarts', '11'], root)).code).toBe(USAGE_EXIT);
     expect(await storedLimit(root)).toBe(5);
   });
+
+  it('keeps the restart command options through a plain init and a new limit', async () => {
+    expect((await runInProcessCli(['init', '--yes', '--auto-restart'], root)).code).toBeLessThanOrEqual(1);
+    const config = JSON.parse(await readFile(join(root, CONFIG_FILE), 'utf8')) as { autoRestart: Record<string, unknown> };
+    const options = { restartCommand: 'jev-handoff', seed: 'none', switchTimeoutMs: 120_000 };
+    await writeFile(join(root, CONFIG_FILE), JSON.stringify({ ...config, autoRestart: { ...config.autoRestart, ...options } }), 'utf8');
+    expect((await runInProcessCli(['init', '--yes'], root)).code).toBeLessThanOrEqual(1);
+    expect((await runInProcessCli(['init', '--yes', '--max-restarts', '4'], root)).code).toBeLessThanOrEqual(1);
+    const stored = JSON.parse(await readFile(join(root, CONFIG_FILE), 'utf8')) as { autoRestart: Record<string, unknown> };
+    expect(stored.autoRestart).toEqual({ maxConsecutiveRestarts: 4, ...options });
+  });
 });

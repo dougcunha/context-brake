@@ -1,6 +1,7 @@
+import { DEFAULT_RESTART_COMMAND, DEFAULT_RESTART_SEED_MODE, DEFAULT_SWITCH_TIMEOUT_MS } from '../contracts/auto-restart.js';
 import type { ContextBrakeConfig } from '../contracts/configuration.js';
 import type { ContextWindowReport } from '../contracts/context-window-report.js';
-import type { DiagnosticFinding, DoctorReport, SnapshotReport } from '../contracts/diagnostics.js';
+import type { AutoRestartReport, DiagnosticFinding, DoctorReport, SnapshotReport } from '../contracts/diagnostics.js';
 import type { SkillInvocationResolver } from '../contracts/skill-invocation.js';
 import { isDebugModeInEffect } from './debug-mode-merge.js';
 import type { BuildDoctorReportInput } from './report-service.js';
@@ -16,8 +17,16 @@ export type DoctorExtrasInput = {
 export function doctorReportExtras(input: DoctorExtrasInput, findings: readonly DiagnosticFinding[]): Omit<BuildDoctorReportInput, 'detections' | 'integrations'> {
   return {
     findings: [...findings, ...modFindings(input.contextWindow), ...bridgeAbsentFindings(input.contextWindow)],
-    snapshot: snapshotReport(input.config, input.invocations), contextWindow: input.contextWindow, activeSessions: input.sessions,
+    snapshot: snapshotReport(input.config, input.invocations), autoRestart: autoRestartReport(input.config), contextWindow: input.contextWindow, activeSessions: input.sessions,
     debugMode: isDebugModeInEffect(input.config),
+  };
+}
+function autoRestartReport(config: ContextBrakeConfig | null): AutoRestartReport | undefined {
+  const options = config?.autoRestart;
+  if (options === undefined) return undefined;
+  return {
+    maxConsecutiveRestarts: options.maxConsecutiveRestarts, restartCommand: options.restartCommand ?? DEFAULT_RESTART_COMMAND,
+    seed: options.seed ?? DEFAULT_RESTART_SEED_MODE, switchTimeoutMs: options.switchTimeoutMs ?? DEFAULT_SWITCH_TIMEOUT_MS,
   };
 }
 function snapshotReport(config: ContextBrakeConfig | null, resolve: SkillInvocationResolver | undefined): SnapshotReport | undefined {

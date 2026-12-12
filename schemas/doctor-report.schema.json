@@ -505,6 +505,38 @@
       ],
       "additionalProperties": false
     },
+    "autoRestart": {
+      "type": "object",
+      "properties": {
+        "maxConsecutiveRestarts": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "restartCommand": {
+          "type": "string"
+        },
+        "seed": {
+          "type": "string",
+          "enum": [
+            "after-switch",
+            "none"
+          ]
+        },
+        "switchTimeoutMs": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "maxConsecutiveRestarts",
+        "restartCommand",
+        "seed",
+        "switchTimeoutMs"
+      ],
+      "additionalProperties": false
+    },
     "contextWindow": {
       "type": "object",
       "properties": {

@@ -36,3 +36,20 @@ describe('doctor snapshot report forms (prd-19 FR-07, TC-08)', () => {
     expect(doctorReportExtras({ ...BASE, config, invocations }, []).snapshot).not.toHaveProperty('invocations');
   });
 });
+
+describe('doctor auto-restart report', () => {
+  it('reports nothing when the automatic restart is off', () => {
+    expect(doctorReportExtras({ ...BASE, config: DEFAULT_CONFIG }, []).autoRestart).toBeUndefined();
+  });
+  it('reports nothing without a config', () => {
+    expect(doctorReportExtras({ ...BASE, config: null }, []).autoRestart).toBeUndefined();
+  });
+  it('fills the defaults for the options that the config does not set', () => {
+    const config: ContextBrakeConfig = { ...DEFAULT_CONFIG, autoRestart: { maxConsecutiveRestarts: 2 } };
+    expect(doctorReportExtras({ ...BASE, config }, []).autoRestart).toEqual({ maxConsecutiveRestarts: 2, restartCommand: 'clear', seed: 'after-switch', switchTimeoutMs: 3000 });
+  });
+  it('reports the configured options', () => {
+    const autoRestart = { maxConsecutiveRestarts: 10, restartCommand: 'jev-handoff', seed: 'none' as const, switchTimeoutMs: 120000 };
+    expect(doctorReportExtras({ ...BASE, config: { ...DEFAULT_CONFIG, autoRestart } }, []).autoRestart).toEqual(autoRestart);
+  });
+});

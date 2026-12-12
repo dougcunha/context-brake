@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { RESTART_SEED_MODES } from './auto-restart.js';
 import { CHANGE_OWNERS } from './changes.js';
 import { configurationSchema, SNAPSHOT_TRIGGER_ZONES } from './configuration.js';
 import { contextWindowReportSchema } from './context-window-report.js';
@@ -24,9 +25,10 @@ const plan = z.object({ schemaVersion: z.literal(1), projectRoot: z.string(), ch
 export const installReportSchema = z.object({ schemaVersion: z.literal(1), command: z.enum(['init', 'remove']), mode: z.enum(['dry_run', 'applied']), status: z.enum(['success', 'warnings', 'errors']), exitCode: z.union([z.literal(0), z.literal(1), z.literal(2)]), detections: z.array(detection), plan, outcomes: z.array(outcome), findings: z.array(finding) }).strict();
 const invocationReport = z.object({ harness: z.enum(HARNESS_IDS), command: z.string(), resumeCommand: z.string().nullable() }).strict();
 const snapshotReport = z.object({ triggerZone: z.enum(SNAPSHOT_TRIGGER_ZONES), triggerPercentage: z.optional(z.number().int().min(1).max(100)), command: z.string().nullable(), resumeCommand: z.string().nullable(), invocations: z.optional(z.array(invocationReport)) }).strict();
+const autoRestartReport = z.object({ maxConsecutiveRestarts: z.number().int().positive(), restartCommand: z.string(), seed: z.enum(RESTART_SEED_MODES), switchTimeoutMs: z.number().int().positive() }).strict();
 const sessionUsage = z.object({ percentage: z.number().int().nonnegative(), usedTokens: z.number().int().nonnegative(), windowTokens: z.number().int().positive(), zone: z.enum(ZONES), source: z.enum(USAGE_SOURCES), at: z.string() }).strict();
 const activeSession = z.object({ harness: z.enum(HARNESS_IDS), sessionId: z.string().nullable(), lastActivityAt: z.string(), usage: sessionUsage.nullable() }).strict();
-export const doctorReportSchema = z.object({ schemaVersion: z.literal(1), command: z.literal('doctor'), status: z.enum(['healthy', 'warnings', 'errors']), exitCode: z.union([z.literal(0), z.literal(1), z.literal(2)]), detections: z.array(detection), integrations: z.array(integration), findings: z.array(finding), snapshot: snapshotReport.optional(), contextWindow: contextWindowReportSchema.optional(), activeSessions: z.array(activeSession).optional(), debugMode: z.optional(z.literal(true)) }).strict();
+export const doctorReportSchema = z.object({ schemaVersion: z.literal(1), command: z.literal('doctor'), status: z.enum(['healthy', 'warnings', 'errors']), exitCode: z.union([z.literal(0), z.literal(1), z.literal(2)]), detections: z.array(detection), integrations: z.array(integration), findings: z.array(finding), snapshot: snapshotReport.optional(), autoRestart: autoRestartReport.optional(), contextWindow: contextWindowReportSchema.optional(), activeSessions: z.array(activeSession).optional(), debugMode: z.optional(z.literal(true)) }).strict();
 export const CLI_ERROR_COMMANDS = ['init', 'remove', 'doctor', 'fix'] as const;
 export const CLI_ERROR_CODES = ['INVALID_CONTEXTBRAKE_CONFIG', 'CONFIRMATION_REQUIRED', 'UNEXPECTED_ERROR'] as const;
 const cliErrorBase = { schemaVersion: z.literal(1), command: z.enum(CLI_ERROR_COMMANDS), status: z.literal('error'), error: z.object({ message: z.string() }).strict() };
@@ -38,6 +40,7 @@ export const cliErrorSchema = z.union([
 export type DiagnosticFinding = z.infer<typeof diagnosticFindingSchema>;
 export type DoctorReport = z.infer<typeof doctorReportSchema>;
 export type SnapshotReport = NonNullable<DoctorReport['snapshot']>;
+export type AutoRestartReport = NonNullable<DoctorReport['autoRestart']>;
 export type InstallReport = z.infer<typeof installReportSchema>;
 export type CliErrorDocument = z.infer<typeof cliErrorSchema>;
 export type OverheadMeasurement = z.infer<typeof overhead>;

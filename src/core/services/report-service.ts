@@ -66,6 +66,7 @@ export function buildInstallReport(input: BuildInstallReportInput): InstallRepor
 export type BuildDoctorReportInput = {
   detections: readonly HarnessDetection[]; integrations: readonly HarnessDiagnostic[]; findings: readonly DiagnosticFinding[];
   snapshot?: SnapshotReport | undefined;
+  autoRestart?: DoctorReport['autoRestart'];
   contextWindow?: ContextWindowReport | undefined;
   activeSessions?: DoctorReport['activeSessions'];
   debugMode?: boolean;
@@ -77,6 +78,7 @@ export function buildDoctorReport(input: BuildDoctorReportInput): DoctorReport {
     schemaVersion: 1 as const, command: 'doctor' as const, status, exitCode,
     detections: [...input.detections], integrations: [...input.integrations], findings: sortFindings(input.findings),
     ...(input.snapshot === undefined ? {} : { snapshot: input.snapshot }),
+    ...(input.autoRestart === undefined ? {} : { autoRestart: input.autoRestart }),
     ...(input.contextWindow === undefined ? {} : { contextWindow: input.contextWindow }),
     ...(input.activeSessions === undefined || input.activeSessions.length === 0 ? {} : { activeSessions: input.activeSessions }),
     ...(input.debugMode === true ? { debugMode: true as const } : {}),

@@ -3,7 +3,8 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { runInProcessCli } from '../helpers/in-process-cli.js';
+import { NodeProcessRunner } from '../../src/infrastructure/process/node-process-runner.js';
+import { runInProcessCli, runInProcessCliWith } from '../helpers/in-process-cli.js';
 
 function execShell(cmd: string, args: string[], cwd: string): Promise<{ code: number | null; stdout: string }> {
   return new Promise((resolve) => {
@@ -27,16 +28,16 @@ function initGit(cwd: string): Promise<void> {
   });
 }
 
-describe('E2E Codex hook execution (CR-07)', () => {
-  let root: string;
-  beforeEach(async () => { root = await mkdtemp(join(tmpdir(), 'cb-e2e-codex-')); });
-  afterEach(async () => { await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); });
+let root: string;
+beforeEach(async () => { root = await mkdtemp(join(tmpdir(), 'cb-e2e-codex-')); });
+afterEach(async () => { await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); });
 
+describe('E2E Codex hook execution (CR-07)', () => {
   it('runs registered hook command from subdirectory in git repo', async () => {
     await initGit(root);
     await mkdir(join(root, '.codex'), { recursive: true });
     await writeFile(join(root, '.codex/hooks.json'), '{\n  "hooks": {}\n}\n', 'utf8');
-    const initRes = await runInProcessCli(['init', '--yes'], root);
+    const initRes = await runInProcessCliWith(['init', '--yes'], { cwd: root, overrides: { runner: new NodeProcessRunner() } });
     expect(initRes.code).toBe(0);
 
     const subDir = join(root, 'deep', 'sub', 'dir');
@@ -53,12 +54,27 @@ describe('E2E Codex hook execution (CR-07)', () => {
   });
 });
 
-describe('E2E Codex root warning (CR-07)', () => {
-  let root: string;
-  beforeEach(async () => { root = await mkdtemp(join(tmpdir(), 'cb-e2e-codex-')); });
-  afterEach(async () => { await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); });
+describe('Codex installation scope (CR-07)', () => {
+  it.each(['home', 'subdirectory', 'outside'])('rejects Codex setup in %s before writing hooks', async (location) => {
+    if (location !== 'outside') await initGit(root);
+    const cwd = location === 'subdirectory' ? join(root, 'child') : root;
+    const userHome = location === 'home' ? root : join(root, 'home');
+    await mkdir(join(cwd, '.codex'), { recursive: true });
+    const file = join(cwd, '.codex/hooks.json');
+    const original = '{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"echo user"}]}]}}';
+    await writeFile(file, original);
+    for (const flag of ['--yes', '--dry-run']) {
+      const result = await runInProcessCliWith(['init', flag, '--json'], { cwd, overrides: { userHome, runner: new NodeProcessRunner() } });
+      expect(result.code).toBeGreaterThan(0);
+      expect(JSON.parse(result.stdout).error.message).toContain(location === 'home' ? 'home directory' : 'Git working tree root');
+      expect(await readFile(file, 'utf8')).toBe(original);
+      await expect(readFile(join(cwd, '.codex/hooks/context-brake.mjs'))).rejects.toMatchObject({ code: 'ENOENT' });
+    }
+  });
+});
 
-  it('warns when Codex integration is installed outside git repo', async () => {
+describe('E2E Codex root warning (CR-07)', () => {
+  it('warns about an existing Codex installation after the Git root disappears', async () => {
     await mkdir(join(root, '.codex'), { recursive: true });
     await writeFile(join(root, '.codex/hooks.json'), '{\n  "hooks": {}\n}\n', 'utf8');
     const initRes = await runInProcessCli(['init', '--yes', '--harness', 'codex-cli'], root);

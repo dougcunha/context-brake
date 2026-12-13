@@ -83,8 +83,9 @@ npx context-brake init --yes
 Best if you use ContextBrake across multiple repositories and prefer a persistent global CLI:
 ```bash
 npm install -g context-brake
-context-brake init --yes
 ```
+
+Run `context-brake init --yes` separately at the Git root of each project. Only the CLI is global. Running setup in your home directory would register project-specific hooks for every Codex session. If you need other integrations outside a Git working tree, use `--exclude-harness codex-cli`.
 
 ### Option 3: Local Dev Dependency
 Best for Node.js projects where your team wants to lock the exact version in `package.json`:

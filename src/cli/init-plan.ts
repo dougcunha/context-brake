@@ -1,3 +1,7 @@
+import { realpath } from 'node:fs/promises';
+import { relative } from 'node:path';
+import { getUserHome } from '../infrastructure/harnesses/common/path-helpers.js';
+import { CliArgumentError } from './argument-validator.js';
 import type { StatuslineBridgeRequest } from '../core/contracts/adapter.js';
 import type { ContextBrakeConfig } from '../core/contracts/configuration.js';
 import type { DiagnosticFinding } from '../core/contracts/diagnostics.js';
@@ -8,7 +12,7 @@ import { planInstallation, type InstallationResult } from '../core/services/inst
 import { NodeManifestStore } from '../infrastructure/storage/manifest-store.js';
 import { readPackageVersion } from '../infrastructure/storage/package-metadata.js';
 import { getAllAdapters } from '../infrastructure/harnesses/registry.js';
-import { isInsideGitWorkingTree, trackedOwnedFiles } from '../infrastructure/git/git-context.js';
+import { isGitRoot, isInsideGitWorkingTree, trackedOwnedFiles } from '../infrastructure/git/git-context.js';
 import { NodeProcessRunner } from '../infrastructure/process/node-process-runner.js';
 import { keptHandoffFindings } from './handoff-findings.js';
 import { collectProjectSnapshots, collectRestartLogSnapshots } from './snapshot-helper.js';
@@ -35,6 +39,18 @@ async function extraFindings(request: InitPlanRequest, env: CommandEnv, result: 
   return [...result.findings, ...kept, ...trackedFilesFindings(tracked)];
 }
 
+async function assertCodexRoot(env: CommandEnv): Promise<void> {
+  const home = getUserHome(env.userHome);
+  const canonicalHome = await realpath(home).catch(() => home);
+  if (relative(canonicalHome, env.projectRoot) === '') {
+    throw new CliArgumentError('Installing Codex hooks in your home directory would affect every project. Run context-brake init in the project Git root.');
+  }
+  const runner = env.runner ?? new NodeProcessRunner();
+  if (!await isGitRoot(runner, env.projectRoot)) {
+    throw new CliArgumentError('Codex hooks require a Git working tree root. Run context-brake init from the repository root or use --exclude-harness codex-cli.');
+  }
+}
+
 export async function planInit(env: CommandEnv, request: InitPlanRequest): Promise<InitPlan> {
   const { config, dropped, excluded, selection } = await loadInitConfigState(env.projectRoot, { include: request.harness, exclude: request.excludeHarness });
   const updates = request.configUpdates?.(config) ?? KEEP_UPDATES;
@@ -48,5 +64,6 @@ export async function planInit(env: CommandEnv, request: InitPlanRequest): Promi
     packageVersion: await readPackageVersion(), snapshotUpdate: updates.snapshot, debug: updates.debug, gitIgnore: updates.gitIgnore, autoRestart: updates.autoRestart, dropped,
     overwritePaths: request.overwritePaths,
   });
+  if (result.detections.some((d) => d.harness === 'codex-cli' && d.state === 'project')) await assertCodexRoot(env);
   return { result, findings: await extraFindings(request, env, result) };
 }

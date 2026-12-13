@@ -76,3 +76,24 @@ describe('deletion and warnings outcome (CA-12)', () => {
     expect(await readFile(join(dir, 'del.txt'), 'utf8').catch(() => null)).toBeNull();
   });
 });
+
+describe('all-or-nothing apply (init)', () => {
+  it.each(RACES)('writes no change when a target is $label', async (race) => {
+    const plan = await planRace(race);
+    await writeOrRemove(join(dir, race.path), race.userEdit);
+    const report = await new NodeChangeApplier({ allOrNothing: true }).apply(plan);
+    expect([report.status, report.exitCode]).toEqual(['errors', 2]);
+    expect(report.outcomes).toContainEqual({ path: race.path, status: 'failed', detail: expect.stringMatching(race.detail) });
+    expect(report.outcomes).toContainEqual({ path: SIBLING, status: 'skipped', detail: expect.stringMatching(/^NOT_APPLIED: /) });
+    expect(await readFile(join(dir, race.path), 'utf8').catch(() => null)).toBe(race.userEdit);
+    expect(await readFile(join(dir, SIBLING), 'utf8').catch(() => null)).toBeNull();
+  });
+
+  it('applies every change when all checks pass, and keeps plan conflicts as warnings', async () => {
+    const plan = await planRace(RACES[0]!);
+    const report = await new NodeChangeApplier({ allOrNothing: true }).apply({ ...plan, conflicts: [{ path: 'warn.txt', code: 'SKIPPED_ITEM', detail: 'Skipped' }] });
+    expect([report.status, report.exitCode]).toEqual(['warnings', 1]);
+    expect(report.outcomes.map((o) => o.status)).toEqual(['applied', 'applied', 'skipped']);
+    expect(await readFile(join(dir, SIBLING), 'utf8')).toBe('sibling');
+  });
+});

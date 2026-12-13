@@ -30,7 +30,7 @@ const sessionUsage = z.object({ percentage: z.number().int().nonnegative(), used
 const activeSession = z.object({ harness: z.enum(HARNESS_IDS), sessionId: z.string().nullable(), lastActivityAt: z.string(), usage: sessionUsage.nullable() }).strict();
 export const doctorReportSchema = z.object({ schemaVersion: z.literal(1), command: z.literal('doctor'), status: z.enum(['healthy', 'warnings', 'errors']), exitCode: z.union([z.literal(0), z.literal(1), z.literal(2)]), detections: z.array(detection), integrations: z.array(integration), findings: z.array(finding), snapshot: snapshotReport.optional(), autoRestart: autoRestartReport.optional(), contextWindow: contextWindowReportSchema.optional(), activeSessions: z.array(activeSession).optional(), debugMode: z.optional(z.literal(true)) }).strict();
 export const CLI_ERROR_COMMANDS = ['init', 'remove', 'doctor', 'fix'] as const;
-export const CLI_ERROR_CODES = ['INVALID_CONTEXTBRAKE_CONFIG', 'CONFIRMATION_REQUIRED', 'UNEXPECTED_ERROR'] as const;
+export const CLI_ERROR_CODES = ['INVALID_CONTEXTBRAKE_CONFIG', 'CONFIRMATION_REQUIRED', 'PROJECT_FILE_UNREADABLE', 'UNEXPECTED_ERROR'] as const;
 const cliErrorBase = { schemaVersion: z.literal(1), command: z.enum(CLI_ERROR_COMMANDS), status: z.literal('error'), error: z.object({ message: z.string() }).strict() };
 export const cliErrorSchema = z.union([
   z.object({ ...cliErrorBase, exitCode: z.literal(64), error: z.object({ code: z.literal('INVALID_ARGUMENTS'), message: z.string() }).strict() }).strict(),

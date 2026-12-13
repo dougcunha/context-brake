@@ -344,6 +344,8 @@ Each hook call has an internal deadline of 1.5 seconds; the session start event 
 | `context-brake remove` | `--dry-run`, `--yes` (`-y`), `--json` | Uninstalls the integrations and deletes the configuration, the manifest, and the runtime files. |
 | `context-brake fix` | `--dry-run`, `--yes` (`-y`), `--force`, `--harness <id>`, `--json` | Corrects the doctor problems that ContextBrake can fix through the `init` plan with the current configuration, asks each [decision](#updating-and-removal) on a terminal, and reports the outcome of each problem. `--json` needs `--yes` or `--dry-run`, and so does `--force`. Without a terminal and without `--yes`, it changes nothing and stops with `CONFIRMATION_REQUIRED`. |
 
+`init` writes all of its changes or none of them. It checks every file of the plan before the first write. If a project file exists but cannot be read (for example, a link that the current session cannot follow), `init`, `doctor`, `fix` and `remove` stop with the error `PROJECT_FILE_UNREADABLE` and change no file. Make the file readable for that user and run the command again.
+
 ---
 
 ## 🤝 Contributing

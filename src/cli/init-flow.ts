@@ -52,6 +52,6 @@ export async function executeInit(args: ParsedInitArgs, env: CommandEnv, prompts
   if (args.dryRun) return outputReport(previewReport(result, findings), args.json);
   if (prompts !== null) renderInstallText(previewReport(result, findings));
   if (!await confirmApply(args, result.plan.requiresConfirmation, prompts)) return 0;
-  const applyReport = await new NodeChangeApplier().apply(result.plan);
+  const applyReport = await new NodeChangeApplier({ allOrNothing: true }).apply(result.plan);
   return outputReport(buildInstallReport({ command: 'init', mode: 'applied', detections: result.detections, plan: result.plan, outcomes: applyReport.outcomes, findings }), args.json);
 }

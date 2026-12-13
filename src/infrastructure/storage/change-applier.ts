@@ -6,6 +6,8 @@ import { computeSha256 } from './node-file-system.js';
 
 export const FILE_CHANGED_CODE = 'FILE_CHANGED_SINCE_PREVIEW' as const;
 export const FILE_UNREADABLE_CODE = 'FILE_UNREADABLE' as const;
+export const NOT_APPLIED_CODE = 'NOT_APPLIED' as const;
+const NOT_APPLIED_DETAIL = `${NOT_APPLIED_CODE}: another change failed, so this change was not written`;
 
 async function checkPrecondition(change: FileChange): Promise<string | null> {
   try {
@@ -54,7 +56,26 @@ async function applySingleChange(change: FileChange): Promise<ApplyOutcome> {
 
 export type ChangeApplierOptions = {
   pruneRuntime?: boolean | undefined;
+  /** Check every change before the first write, and stop at the first failure. */
+  allOrNothing?: boolean | undefined;
 };
+
+async function firstFailedPrecondition(changes: readonly FileChange[]): Promise<ApplyOutcome[] | null> {
+  const outcomes: ApplyOutcome[] = [];
+  let failed = false;
+  for (const change of changes) {
+    const mismatch = await checkPrecondition(change);
+    failed ||= mismatch !== null;
+    outcomes.push(mismatch === null ? { path: change.path, status: 'skipped', detail: NOT_APPLIED_DETAIL } : { path: change.path, status: 'failed', detail: mismatch });
+  }
+  return failed ? outcomes : null;
+}
+
+function finalReport(outcomes: readonly ApplyOutcome[]): ApplyReport {
+  if (outcomes.some((o) => o.status === 'failed')) return { status: 'errors', exitCode: 2, outcomes };
+  if (outcomes.some((o) => o.status === 'skipped')) return { status: 'warnings', exitCode: 1, outcomes };
+  return { status: 'success', exitCode: 0, outcomes };
+}
 
 export class NodeChangeApplier implements ChangeApplier {
   private readonly options?: ChangeApplierOptions | undefined;
@@ -64,26 +85,20 @@ export class NodeChangeApplier implements ChangeApplier {
   }
 
   async apply(plan: ChangePlan): Promise<ApplyReport> {
+    const allOrNothing = this.options?.allOrNothing ?? false;
+    const conflictOutcomes: ApplyOutcome[] = plan.conflicts.map((conflict) => ({ path: conflict.path, status: 'skipped', detail: `${conflict.code}: ${conflict.detail}` }));
+    const rejected = allOrNothing ? await firstFailedPrecondition(plan.changes) : null;
+    if (rejected !== null) return finalReport([...rejected, ...conflictOutcomes]);
     const outcomes: ApplyOutcome[] = [];
     const appliedDeletePaths = new Set<string>();
     for (const change of plan.changes) {
-      const outcome = await applySingleChange(change);
+      const stopped = allOrNothing && outcomes.some((o) => o.status === 'failed');
+      const outcome = stopped ? { path: change.path, status: 'skipped' as const, detail: NOT_APPLIED_DETAIL } : await applySingleChange(change);
       outcomes.push(outcome);
       if (change.kind === 'delete' && outcome.status === 'applied') appliedDeletePaths.add(change.path);
     }
     const pruneRuntime = this.options?.pruneRuntime ?? false;
     outcomes.push(...await pruneEmptyContextBrakeDirectories({ root: plan.projectRoot, changes: plan.changes, appliedPaths: appliedDeletePaths, pruneRuntime }));
-    for (const conflict of plan.conflicts) {
-      outcomes.push({ path: conflict.path, status: 'skipped', detail: `${conflict.code}: ${conflict.detail}` });
-    }
-    const hasErrors = outcomes.some((o) => o.status === 'failed');
-    const hasWarnings = outcomes.some((o) => o.status === 'skipped');
-    if (hasErrors) {
-      return { status: 'errors', exitCode: 2, outcomes };
-    }
-    if (hasWarnings) {
-      return { status: 'warnings', exitCode: 1, outcomes };
-    }
-    return { status: 'success', exitCode: 0, outcomes };
+    return finalReport([...outcomes, ...conflictOutcomes]);
   }
 }
